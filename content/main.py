@@ -214,7 +214,7 @@ PAGE = {
     "desc": "종로 출장마사지·홈타이 예약 전 확인할 지역, 역세권, 이용 가이드를 정리했습니다.",
     "h1": "종로 출장마사지·홈타이 지역별 예약 안내",
     "body": _BODY,
-    "extra_head": _JSONLD,
+    "extra_head": '<meta name="naver-site-verification" content="645029b859e5e910ce6858ddd69a112d2f679209" />\n' + _JSONLD,
     "breadcrumb": [],
     "hero": _HERO,
 }
