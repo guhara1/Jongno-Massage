@@ -8,11 +8,13 @@ content/ 패키지의 페이지 정의를 읽어 정적 HTML을 생성한다.
   - sitemap.xml 에는 index 허용 페이지만 포함
   - 지역+역+테마 조합 경로는 생성 자체가 불가능한 구조
 """
+import datetime
 import html
 import os
 import re
 import shutil
 import sys
+from email.utils import format_datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -163,13 +165,14 @@ def render_page(page: dict) -> str:
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@600;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/style.css">
+<link rel="alternate" type="application/rss+xml" title="{BRAND} 콘텐츠 피드" href="/rss.xml">
 {extra_head}</head>
 <body>
 <header class="site-header">
   <div class="header-accent" aria-hidden="true"></div>
   <div class="header-top">
     <div class="header-inner">
-      <a class="brand" href="/"><span class="brand-mark">간</span> <span class="brand-text">{BRAND}</span></a>
+      <a class="brand" href="/"><span class="brand-mark">GO</span> <span class="brand-text">{BRAND}</span></a>
       <p class="header-tagline"><span class="tag-gem">◆</span> 종로구 전지역 방문 관리 <span class="tag-gem">◆</span> 24시간 상담</p>
       <a class="header-call" href="tel:{PHONE}"><span class="call-label">예약전화</span> {PHONE_DISPLAY}</a>
       <button class="nav-toggle" aria-label="메뉴 열기" aria-expanded="false"><span></span><span></span><span></span></button>
@@ -250,9 +253,30 @@ def render_page(page: dict) -> str:
 """
 
 
+def _seo_meta(path: str):
+    """경로별 sitemap 우선순위·변경주기 (색인 속도 최적화용)."""
+    if path == "":
+        return "1.0", "daily"
+    if path in ("jongno/", "jongno/stations/", "themes/", "magazine/", "massage/"):
+        return "0.9", "weekly"
+    if path.startswith("magazine/"):
+        return "0.7", "monthly"
+    if path.startswith("jongno/") or path.startswith("themes/"):
+        return "0.8", "weekly"
+    return "0.6", "monthly"
+
+
+def _page_date(page: dict, default: str) -> str:
+    """매거진 글은 datePublished, 그 외는 빌드 날짜."""
+    m = re.search(r'"datePublished":\s*"([\d-]+)"', page.get("extra_head", ""))
+    return m.group(1) if m else default
+
+
 def build() -> None:
     report = []
-    sitemap_urls = []
+    indexable = []  # (page, url, lastmod, priority, changefreq)
+    base = BASE_URL.rstrip("/")
+    today = datetime.date.today().isoformat()
 
     for page in PAGES:
         path = page["path"]  # "" 또는 "jongno/sajik-chuljangmassage/" 형태
@@ -265,25 +289,69 @@ def build() -> None:
         chars = text_length(page["body"])
         noindex = page.get("noindex", False) or chars < MIN_INDEX_CHARS
         if not noindex:
-            sitemap_urls.append(BASE_URL.rstrip("/") + "/" + path)
+            prio, freq = _seo_meta(path)
+            indexable.append((page, base + "/" + path, _page_date(page, today), prio, freq))
         report.append((path or "/", chars, "noindex" if noindex else "index"))
 
-    # sitemap.xml
-    urls = "\n".join(
-        f"  <url><loc>{u}</loc></url>" for u in sitemap_urls
+    # sitemap.xml — lastmod·changefreq·priority 포함 (크롤 우선순위 신호)
+    rows = "\n".join(
+        f"  <url><loc>{url}</loc><lastmod>{lm}</lastmod>"
+        f"<changefreq>{freq}</changefreq><priority>{prio}</priority></url>"
+        for _, url, lm, prio, freq in indexable
     )
     with open(os.path.join(ROOT, "sitemap.xml"), "w", encoding="utf-8") as f:
         f.write(
             '<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-            f"{urls}\n</urlset>\n"
+            f"{rows}\n</urlset>\n"
         )
 
-    # robots.txt
+    # rss.xml — 네이버·구글이 새 콘텐츠를 빠르게 수집하도록 전체 색인 페이지 제공
+    now_rfc = format_datetime(datetime.datetime.now(datetime.timezone.utc))
+    items = []
+    for page, url, lm, _, _ in sorted(indexable, key=lambda x: x[2], reverse=True):
+        try:
+            pub = format_datetime(
+                datetime.datetime.fromisoformat(lm).replace(tzinfo=datetime.timezone.utc)
+            )
+        except ValueError:
+            pub = now_rfc
+        items.append(
+            "    <item>\n"
+            f"      <title>{html.escape(page['title'])}</title>\n"
+            f"      <link>{url}</link>\n"
+            f"      <guid isPermaLink=\"true\">{url}</guid>\n"
+            f"      <description>{html.escape(page['desc'])}</description>\n"
+            f"      <pubDate>{pub}</pubDate>\n"
+            "    </item>"
+        )
+    rss = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n'
+        "  <channel>\n"
+        f"    <title>{html.escape(BRAND)} — 종로 출장마사지·홈타이 안내</title>\n"
+        f"    <link>{base}/</link>\n"
+        f'    <atom:link href="{base}/rss.xml" rel="self" type="application/rss+xml"/>\n'
+        "    <description>종로구 전지역 방문 관리(출장마사지·홈타이) 지역별·역세권 안내</description>\n"
+        "    <language>ko</language>\n"
+        f"    <lastBuildDate>{now_rfc}</lastBuildDate>\n"
+        + "\n".join(items)
+        + "\n  </channel>\n</rss>\n"
+    )
+    with open(os.path.join(ROOT, "rss.xml"), "w", encoding="utf-8") as f:
+        f.write(rss)
+
+    # robots.txt — 전체 허용 + 네이버(Yeti)·구글·빙 명시, sitemap·rss 모두 제출
     with open(os.path.join(ROOT, "robots.txt"), "w", encoding="utf-8") as f:
         f.write(
             "User-agent: *\nAllow: /\n\n"
-            f"Sitemap: {BASE_URL.rstrip('/')}/sitemap.xml\n"
+            "User-agent: Yeti\nAllow: /\n\n"
+            "User-agent: Googlebot\nAllow: /\n\n"
+            "User-agent: Googlebot-Image\nAllow: /\n\n"
+            "User-agent: bingbot\nAllow: /\n\n"
+            "User-agent: Daum\nAllow: /\n\n"
+            f"Sitemap: {base}/sitemap.xml\n"
+            f"Sitemap: {base}/rss.xml\n"
         )
 
     # .nojekyll (GitHub Pages)
@@ -294,7 +362,7 @@ def build() -> None:
     for p, c, r in sorted(report):
         flag = "" if (r == "noindex" or MIN_INDEX_CHARS <= c <= 2500) else "  ⚠"
         print(f"{p.ljust(width)}  {str(c).rjust(5)}  {r}{flag}")
-    print(f"\n{len(report)} pages built, {len(sitemap_urls)} in sitemap.")
+    print(f"\n{len(report)} pages built, {len(indexable)} in sitemap & rss.")
 
 
 if __name__ == "__main__":

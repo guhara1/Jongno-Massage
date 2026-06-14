@@ -85,7 +85,7 @@ a:hover { color: var(--gold); }
 .brand-mark {
   display: inline-flex; align-items: center; justify-content: center;
   width: 36px; height: 36px; border-radius: 50%;
-  font-size: 0.92rem; font-weight: 900; color: #120e06;
+  font-size: 0.78rem; font-weight: 900; letter-spacing: -0.02em; color: #120e06;
   background: linear-gradient(135deg, #f4e8c6, var(--gold) 55%, var(--gold-deep));
   box-shadow:
     0 0 0 1px rgba(200, 162, 94, 0.5),

@@ -1,4 +1,20 @@
 User-agent: *
 Allow: /
 
+User-agent: Yeti
+Allow: /
+
+User-agent: Googlebot
+Allow: /
+
+User-agent: Googlebot-Image
+Allow: /
+
+User-agent: bingbot
+Allow: /
+
+User-agent: Daum
+Allow: /
+
 Sitemap: https://jongno-massage.pages.dev/sitemap.xml
+Sitemap: https://jongno-massage.pages.dev/rss.xml

@@ -1,14 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <circle cx="256" cy="256" r="246" fill="#0a1120"/>
-  <circle cx="256" cy="256" r="237" fill="none" stroke="#c8a25e" stroke-width="18"/>
-  <circle cx="256" cy="256" r="208" fill="none" stroke="#c8a25e" stroke-opacity="0.35" stroke-width="4"/>
-  <g fill="#e9d7ab">
-    <rect x="172" y="158" width="54" height="196"/>
-    <rect x="286" y="158" width="54" height="196"/>
-    <path d="M172 158 L226 158 L340 354 L286 354 Z"/>
-    <rect x="158" y="158" width="82" height="12"/>
-    <rect x="158" y="342" width="82" height="12"/>
-    <rect x="272" y="158" width="82" height="12"/>
-    <rect x="272" y="342" width="82" height="12"/>
-  </g>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0c1530"/>
+      <stop offset="1" stop-color="#070b14"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4e8c6"/>
+      <stop offset="0.45" stop-color="#c8a25e"/>
+      <stop offset="1" stop-color="#a9853f"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="246" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="237" fill="none" stroke="url(#gold)" stroke-width="22"/>
+  <circle cx="256" cy="256" r="206" fill="none" stroke="#c8a25e" stroke-opacity="0.4" stroke-width="3"/>
+  <text x="256" y="262" text-anchor="middle" dominant-baseline="central"
+        font-family="Georgia, 'Times New Roman', 'Noto Serif KR', serif"
+        font-weight="700" font-size="210" fill="url(#gold)">GO</text>
 </svg>
